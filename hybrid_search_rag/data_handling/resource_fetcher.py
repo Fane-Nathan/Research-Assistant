@@ -13,6 +13,7 @@ import ipaddress
 import logging
 import os
 import re
+import socket
 import sys
 import time 
 import traceback
@@ -633,27 +634,44 @@ async def fetch_arxiv_papers(
     logger_to_use.info(f"arXiv Fetch - Returning {len(papers_list)} items of metadata.")
     return papers_list
 
-# --- Web Crawler (Stubbed out) ---
+# --- Web pages ---
 MAX_PAGE_BYTES = 10 * 1024 * 1024
 MAX_REDIRECTS = 5
+MAX_PARALLEL_PAGES = 8
 
 
-async def _is_public_url(url: str) -> bool:
-    """True for an http(s) address whose host resolves to public IPs only.
+def _is_public_ip(address: str) -> bool:
+    return ipaddress.ip_address(address.split("%")[0]).is_global
 
-    The web app is open to anyone, so an address someone types must not reach
-    machines on the server's own network.
+
+def _is_public_url(url: str) -> bool:
+    """False for anything but http(s), and for an IP address that isn't public.
+
+    aiohttp connects to an IP address without asking a resolver, so those are
+    checked here. PublicResolver checks every host name.
     """
     parsed = urlparse(url)
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
         return False
     try:
-        infos = await asyncio.get_running_loop().getaddrinfo(parsed.hostname, None)
-    except OSError:
-        return False
-    return bool(infos) and all(
-        ipaddress.ip_address(info[4][0].split("%")[0]).is_global for info in infos
-    )
+        return _is_public_ip(parsed.hostname)
+    except ValueError:  # a host name
+        return True
+
+
+class PublicResolver(aiohttp.ThreadedResolver):
+    """Refuses host names that lead to a private network.
+
+    The web app is open to anyone, so an address someone types must not reach
+    machines on the server's own network. The check sits in the resolver because
+    aiohttp then connects to the very addresses that were checked.
+    """
+
+    async def resolve(self, host, port=0, family=socket.AF_INET):
+        records = await super().resolve(host, port, family)
+        if not all(_is_public_ip(record["host"]) for record in records):
+            raise OSError(f"{host} is not a public address")
+        return records
 
 
 async def _fetch_web_article(
@@ -663,7 +681,7 @@ async def _fetch_web_article(
     try:
         current = url
         for _ in range(MAX_REDIRECTS + 1):
-            if not await _is_public_url(current):
+            if not _is_public_url(current):
                 _module_logger.warning(f"Skipping an address that isn't public: {current}")
                 return None
             async with session.get(current, allow_redirects=False) as response:
@@ -678,7 +696,8 @@ async def _fetch_web_article(
                     if len(body) > MAX_PAGE_BYTES:
                         _module_logger.warning(f"Skipping a page over 10 MB: {current}")
                         return None
-                if "pdf" in response.headers.get("Content-Type", "").lower():
+                # Some servers send PDFs with a generic content type.
+                if body.lstrip()[:5] == b"%PDF-":
                     text, title = _parse_pdf_content(bytes(body), current), None
                 else:
                     html = body.decode(response.charset or "utf-8", errors="replace")
@@ -699,8 +718,13 @@ async def crawl_and_fetch_web_articles(start_urls: List[str]) -> List[Dict[str, 
     """Fetches the given pages. It reads only these, and follows no links."""
     timeout = aiohttp.ClientTimeout(total=45)
     headers = {"User-Agent": get_user_agent()}
-    async with aiohttp.ClientSession(timeout=timeout, headers=headers) as session:
+    connector = aiohttp.TCPConnector(
+        resolver=PublicResolver(), limit=MAX_PARALLEL_PAGES
+    )
+    async with aiohttp.ClientSession(
+        timeout=timeout, headers=headers, connector=connector
+    ) as session:
         articles = await asyncio.gather(
-            *(_fetch_web_article(session, url) for url in start_urls)
+            *(_fetch_web_article(session, url) for url in dict.fromkeys(start_urls))
         )
     return [article for article in articles if article]

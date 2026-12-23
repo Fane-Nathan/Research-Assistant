@@ -186,6 +186,12 @@ async def setup_data_and_fetch(args: argparse.Namespace) -> str:
     
     if not new_metadata_list: return "No new documents were fetched."
 
+    # A page fetched again may have changed, so its old chunks go.
+    refetched = {item["original_url"] for item in new_metadata_list if item["source"] == "web"}
+    existing_metadata = [
+        item for item in existing_metadata
+        if not (item.get("source") == "web" and item.get("original_url") in refetched)
+    ]
     seen_ids = {item.get("chunk_id") for item in existing_metadata}
     unique_new = [item for item in new_metadata_list if item.get("chunk_id") not in seen_ids]
     final_metadata = existing_metadata + unique_new

@@ -7,6 +7,7 @@ including the fix for the AttributeError on context display.
 """
 
 # --- Core Imports ---
+import html
 import json
 import streamlit as st
 import os
@@ -284,15 +285,17 @@ def main():
                     expander_title = format_expander_title(source)
                     with st.expander(expander_title):
                         content = source.get('content', '')
-                        st.markdown(f"<small>{(content[:350] + '...') if len(content) > 350 else content}</small>", unsafe_allow_html=True)
+                        excerpt = content[:350] + '...' if len(content) > 350 else content
+                        # A page can hold anything, so show its text as text.
+                        st.text(excerpt)
                         metadata_parts = []
-                        url = source.get('url')
-                        if url:
+                        url = source.get('url') or source.get('original_url')
+                        if url and url.startswith(('http://', 'https://')):
                             domain_match = re.search(r'https?://(?:www\.)?([^/]+)', url)
                             display_url = domain_match.group(1) if domain_match else "Source"
-                            metadata_parts.append(f'<a href="{url}" target="_blank">🔗 {display_url}</a>')
+                            metadata_parts.append(f'<a href="{html.escape(url)}" target="_blank" rel="noopener">🔗 {html.escape(display_url)}</a>')
                         if source.get('page_number'):
-                            metadata_parts.append(f"Page: {source.get('page_number')}")
+                            metadata_parts.append(f"Page: {html.escape(str(source.get('page_number')))}")
                         if metadata_parts:
                             st.markdown(f'<div class="metadata-line">{" | ".join(metadata_parts)}</div>', unsafe_allow_html=True)
 
