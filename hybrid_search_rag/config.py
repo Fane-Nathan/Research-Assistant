@@ -92,7 +92,6 @@ def _get_api_key(key_name: str) -> Optional[str]:
 
 GOOGLE_API_KEY: Final[Optional[str]] = _get_api_key("GOOGLE_API_KEY")
 GROQ_API_KEY: Final[Optional[str]] = _get_api_key("GROQ_API_KEY")
-DEEPSEEK_API_KEY: Final[Optional[str]] = _get_api_key("DEEPSEEK_API_KEY")
 
 
 # ==============================================================================
@@ -100,7 +99,7 @@ DEEPSEEK_API_KEY: Final[Optional[str]] = _get_api_key("DEEPSEEK_API_KEY")
 # ==============================================================================
 # --- Provider Order ---
 # Define the order in which to try providers. The first provider is primary.
-LLM_PROVIDER_ORDER: Final[List[str]] = ["google", "groq", "deepseek"] 
+LLM_PROVIDER_ORDER: Final[List[str]] = ["google", "groq"]
 
 # --- Models per Provider ---
 # Define lists of model IDs to try *within* each provider, in order of preference.
@@ -117,10 +116,6 @@ LLM_GROQ_MODELS: Final[List[str]] = [
     "qwen-qwq-32b",
     "meta-llama/llama-4-maverick-17b-128e-instruct",    # Primary Groq choice
     "meta-llama/llama-4-scout-17b-16e-instruct",        # Fallback Groq choice
-]
-LLM_DEEPSEEK_MODELS: Final[List[str]] = [
-    "deepseek-chat",  # Replace with actual DeepSeek model ID(s)
-    # "deepseek-coder", # Example of another model
 ]
 
 # --- General LLM Parameters ---
@@ -291,10 +286,6 @@ def run_config_checks():
             provider_models = LLM_GROQ_MODELS
             api_key = GROQ_API_KEY
             key_name = "GROQ_API_KEY"
-        elif provider == "deepseek":
-            provider_models = LLM_DEEPSEEK_MODELS
-            api_key = DEEPSEEK_API_KEY
-            key_name = "DEEPSEEK_API_KEY"
         else:
             logger.error(f"Unsupported provider found in LLM_PROVIDER_ORDER: '{provider}'.")
             config_ok = False
@@ -328,8 +319,8 @@ def run_config_checks():
                "🚨 CRITICAL CONFIGURATION ERROR 🚨\n"
                "   No LLM provider seems fully configured with both models and an API key,\n"
                "   or an essential setting (like EMBEDDING_DIM) is invalid.\n"
-               f"   Please check logs above and ensure the required keys (e.g., GOOGLE_API_KEY, GROQ_API_KEY, DEEPSEEK_API_KEY)\n"
-               f"   are correctly set in '{DOTENV_PATH}' and that model lists (e.g., LLM_GOOGLE_MODELS, LLM_DEEPSEEK_MODELS)\n"
+               f"   Please check logs above and ensure the required keys (e.g., GOOGLE_API_KEY, GROQ_API_KEY)\n"
+               f"   are correctly set in '{DOTENV_PATH}' and that model lists (e.g., LLM_GOOGLE_MODELS, LLM_GROQ_MODELS)\n"
                "   are populated for the providers listed in LLM_PROVIDER_ORDER.\n"
                "   The application may not function correctly.\n"
                + "="*60 + "\n", file=sys.stderr)

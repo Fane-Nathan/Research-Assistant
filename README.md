@@ -1,181 +1,63 @@
-# Research Assistant 🔍
+# Research Assistant
 
-> A powerful AI-powered research assistant that combines hybrid search with Retrieval-Augmented Generation (RAG) to help you find, understand, and synthesize academic content.
+Ask questions about research papers and get answers built from the papers' abstracts, or from web pages you choose. It searches by keyword and by meaning, combines the two rankings, and gives the best passages to a language model.
 
-## 🌐 Live Demo
+- **Demo:** [research-assistant-docs.streamlit.app](https://research-assistant-docs.streamlit.app/). It goes to sleep when nobody uses it, so press the button to wake it.
+- **Docs:** [cag-portfolio.vercel.app/docs](https://cag-portfolio.vercel.app/docs/)
 
-**Try it now:** [Research Assistant](https://research-assistant-flx.streamlit.app/)
+## How it works
 
-Experience the full functionality through our interactive web interface:
-- 📚 Research paper search and analysis
-- 🔍 Hybrid search capabilities (semantic + keyword)
-- 🤖 Real-time RAG-powered question answering
-- 📊 Document processing and knowledge base management
+1. **Collect:** papers come from arXiv (title and abstract), web pages and PDFs from their addresses.
+2. **Split and index:** the text is cut into five-sentence chunks, each embedded with Gemini and added to a BM25 keyword index.
+3. **Search:** a question runs through both indexes, and reciprocal rank fusion merges the two lists.
+4. **Answer:** the top chunks go to Gemini. If every Gemini model fails, Groq is tried.
 
-## ✨ Features
+## Set up
 
-### 🎯 **Intelligent Search**
-- **Hybrid Retrieval**: Combines semantic (vector) and keyword (BM25) search
-- **Multi-Source**: arXiv papers, web articles, custom documents
-- **Smart Ranking**: Advanced fusion algorithms for relevance
+You need Python 3.10 or newer and a [Gemini API key](https://aistudio.google.com/apikey).
 
-### 🧠 **AI-Powered Analysis**
-- **RAG Integration**: Context-aware answers using retrieved documents
-- **Multiple LLM Support**: Google Gemini, OpenAI, and more
-- **Flexible Modes**: Strict RAG (document-only) or hybrid (document + general knowledge)
+```bash
+git clone https://github.com/Fane-Nathan/Research-Assistant.git
+cd Research-Assistant
+pip install -r requirements.txt
+cp .env.example .env   # then put your key in it
+```
 
-### 📊 **Data Processing**
-- **Smart Chunking**: Sentence-boundary aware document segmentation
-- **High-Quality Embeddings**: Google Gemini text embeddings
-- **Efficient Indexing**: Optimized storage and retrieval
+## Use it
 
-### 🖥️ **Multiple Interfaces**
-- **Web App**: Beautiful Streamlit interface
-- **CLI Tool**: Powerful command-line interface
-- **Python API**: Programmatic access for integration
+As a web app:
 
-## 🚀 Quick Start
-
-### Prerequisites
-- Python 3.9+
-- Google Gemini API key (free tier available)
-
-### Installation
-
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/Fane-Nathan/Research-Assistant.git
-   cd Research-Assistant
-   ```
-
-2. **Install dependencies**
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-3. **Configure environment**
-   ```bash
-   cp .env.example .env
-   # Edit .env with your API keys
-   ```
-
-4. **Run the web interface**
-   ```bash
-   streamlit run app.py
-   ```
-
-## 📖 Documentation
-
-- 📘 **[Complete Documentation](https://fane-nathan.github.io/Research-Assistant/)**
-- 🚀 **[Quick Start Guide](docs/docs/getting-started/quick-start.md)**
-- 🏗️ **[Architecture Overview](docs/docs/architecture/overview.md)**
-- 🔧 **[Configuration Guide](docs/docs/getting-started/configuration.md)**
-
-## 🛠️ Usage Examples
-
-### Web Interface
-Visit [our live demo](https://research-assistant-flx.streamlit.app/) or run locally:
 ```bash
 streamlit run app.py
 ```
 
-### Command Line
+Or from the command line:
+
 ```bash
-# Search arXiv papers
-python scripts/cli.py search "machine learning transformers"
+# Add papers and pages to the knowledge base
+python scripts/cli.py fetch --arxiv-query "retrieval augmented generation" --num-arxiv 10
+python scripts/cli.py fetch --web_urls https://example.com/article
 
-# Process custom documents
-python scripts/cli.py process --url "https://example.com/paper.pdf"
-
-# Ask questions about your documents
-python scripts/cli.py query "What are the main contributions of this paper?"
+# Ask a question
+python scripts/cli.py recommend "How does reranking help retrieval?"
 ```
 
-### Python API
-```python
-from hybrid_search_rag import ResearchAssistant
+Add `--general` to let the model use its own knowledge beside the passages, and `--concise` for a shorter answer.
 
-# Initialize
-assistant = ResearchAssistant()
+## Limits
 
-# Search and get answers
-results = assistant.search_and_answer(
-    query="What are recent advances in neural networks?",
-    mode="hybrid_rag"
-)
-```
+- Answers rest on abstracts, not on the full text of a paper.
+- It reads only the web pages you name, and follows no links.
 
-## 🏗️ Architecture
+## Tests
 
-Research Assistant is built with a modular, scalable architecture:
-
-```
-┌─────────────────┐    ┌─────────────────┐     ┌─────────────────┐
-│   Data Sources  │    │   Processing    │     │   Retrieval     │
-│                 │    │                 │     │                 │
-│ • arXiv API     │───▶│ • Text Chunking │───▶│ • Vector Search │
-│ • Web Crawling  │    │ • Embeddings    │     │ • BM25 Search   │
-│ • Custom Docs   │    │ • Indexing      │     │ • Hybrid Fusion │
-└─────────────────┘    └─────────────────┘     └─────────────────┘
-                                                         │
-┌─────────────────┐    ┌─────────────────┐               │
-│  User Interface │    │   Generation    │               │
-│                 │    │                 │               │
-│ • Web App       │◀───│ • LLM Reasoning │◀─────────────┘
-│ • CLI Tool      │    │ • RAG Synthesis │
-│ • Python API    │    │ • Answer Format │
-└─────────────────┘    └─────────────────┘
-```
-
-## 🧪 Testing
-
-Run the test suite:
 ```bash
-# Unit tests
-python -m pytest tests/unit/
-
-# Integration tests  
-python -m pytest tests/integration/
-
-# Deployment verification
-python deployment_verification.py
+pip install pytest
+pytest
 ```
 
-## 🤝 Contributing
+The tests need no API key and no internet.
 
-We welcome contributions! Please see our [Contributing Guide](CONTRIBUTING.md) for details.
+## Licence
 
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Make your changes
-4. Add tests for your changes
-5. Commit your changes (`git commit -m 'Add amazing feature'`)
-6. Push to the branch (`git push origin feature/amazing-feature`)
-7. Open a Pull Request
-
-## 📝 License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-## 🔗 Links
-
-- **Documentation**: [https://fane-nathan.github.io/Research-Assistant/](https://fane-nathan.github.io/Research-Assistant/)
-- **Live Demo**: [https://research-assistant-flx.streamlit.app/](https://research-assistant-flx.streamlit.app/)
-- **Issues**: [GitHub Issues](https://github.com/Fane-Nathan/Research-Assistant/issues)
-- **Discussions**: [GitHub Discussions](https://github.com/Fane-Nathan/Research-Assistant/discussions)
-
-## 🙏 Acknowledgments
-
-- Google Gemini for embeddings and LLM capabilities
-- The open-source community for amazing libraries
-- arXiv for providing free access to research papers
-
----
-
-<div align="center">
-
-**Built with ❤️ for the research community**
-
-[⭐ Star this repo](https://github.com/Fane-Nathan/Research-Assistant) | [🐛 Report Bug](https://github.com/Fane-Nathan/Research-Assistant/issues) | [💡 Request Feature](https://github.com/Fane-Nathan/Research-Assistant/issues)
-
-</div>
+MIT, see [LICENSE](LICENSE).

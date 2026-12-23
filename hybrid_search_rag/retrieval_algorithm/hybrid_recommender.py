@@ -9,7 +9,6 @@ from dataclasses import dataclass
 from typing import List, Dict, Any, Tuple, Optional
 import logging
 import nltk
-import ssl
 from nltk.corpus import stopwords
 import string
 import sys
@@ -75,15 +74,6 @@ class NltkManager:
             logger.info(f"Attempting to download missing NLTK data: {', '.join(needs_download)}...")
             download_success_flags: Dict[str, bool] = {}
             try:
-                # Attempt to bypass SSL verification issues if they occur during download
-                # This is a common workaround for NLTK downloads in some environments.
-                try:
-                    _create_unverified_https_context = ssl._create_unverified_context
-                except AttributeError:
-                    pass # SSL context workaround not needed or not applicable
-                else:
-                    ssl._create_default_https_context = _create_unverified_https_context
-
                 for name in needs_download:
                     print(f"Downloading NLTK package: {name}...", file=sys.stderr) 
                     if nltk.download(name, quiet=True): 

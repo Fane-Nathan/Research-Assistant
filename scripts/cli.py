@@ -9,7 +9,6 @@ import argparse
 import asyncio
 import logging
 import os
-import ssl
 import sys
 import textwrap
 import traceback

@@ -9,6 +9,7 @@ Includes safe unpacking for link extraction results.
 
 import asyncio
 import io
+import ipaddress
 import logging
 import os
 import re
@@ -17,9 +18,10 @@ import time
 import traceback
 from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional, Tuple
-from urllib.parse import urlparse 
+from urllib.parse import urljoin, urlparse
 
 import fitz  # PyMuPDF
+import trafilatura
 from bs4 import BeautifulSoup
 
 try:
@@ -377,8 +379,6 @@ class ResourceFetcher:
         
         try:
             ssl_context = ssl.create_default_context()
-            ssl_context.check_hostname = False
-            ssl_context.verify_mode = ssl.CERT_NONE
             
             connector = aiohttp.TCPConnector(ssl=ssl_context, limit=10, limit_per_host=5)
             timeout = aiohttp.ClientTimeout(total=60, connect=30)
@@ -485,7 +485,7 @@ async def fetch_arxiv_papers(
     proxy: Optional[str] = None, 
     verbose: bool = False
 ) -> List[Dict[str, Any]]:
-    base_url = "http://export.arxiv.org/api/query"
+    base_url = "https://export.arxiv.org/api/query"
     logger_to_use = _module_logger 
     if verbose: logger_to_use.info(f"arXiv Fetch - Query: '{query}', MaxResults: {max_results}")
     
@@ -511,11 +511,7 @@ async def fetch_arxiv_papers(
     session_created_internally = False
     current_session: Optional[aiohttp.ClientSession] = aiohttp_session_param
     if current_session is None:
-        ssl_ctx_arxiv = ssl.create_default_context()
-        ssl_ctx_arxiv.check_hostname = False
-        ssl_ctx_arxiv.verify_mode = ssl.CERT_NONE
-        connector_arxiv = aiohttp.TCPConnector(ssl=ssl_ctx_arxiv, enable_cleanup_closed=True) 
-        current_session = aiohttp.ClientSession(connector=connector_arxiv, timeout=aiohttp.ClientTimeout(total=180, connect=30, sock_read=120))
+        current_session = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=180, connect=30, sock_read=120))
         session_created_internally = True
         if verbose: logger_to_use.debug("arXiv Fetch - Created new aiohttp.ClientSession.")
 
@@ -638,75 +634,73 @@ async def fetch_arxiv_papers(
     return papers_list
 
 # --- Web Crawler (Stubbed out) ---
-async def crawl_and_fetch_web_articles(
-    start_urls: List[str], 
-    process_pdfs_linked: bool = True, 
-    max_pages_override: Optional[int] = None, 
-    proxies: Optional[List[str]] = None,
-    max_concurrent_html: int = 3, 
-    max_concurrent_pdf: int = 5
-    ) -> List[Dict[str, Any]]:
-    
-    logger_to_use = _module_logger
-    logger_to_use.warning("crawl_and_fetch_web_articles is currently STUBBED and will not perform crawling or fetching.")
-    
-    if not PLAYWRIGHT_AVAILABLE: 
-        logger_to_use.error("crawl_and_fetch_web_articles - Playwright (async_api) is not available. Cannot proceed.")
-        return []
-    if not start_urls:
-        logger_to_use.info("crawl_and_fetch_web_articles - No starting URLs provided.")
-        return []
-    return [] # Stubbed response
+MAX_PAGE_BYTES = 10 * 1024 * 1024
+MAX_REDIRECTS = 5
 
-# --- Example Usage (Commented out for use as a module) ---
-# async def main_example():
-#     # Setup basic logging for the example
-#     log_level_str = os.environ.get("LOG_LEVEL_RF_MAIN", "DEBUG").upper()
-#     logging.basicConfig(
-#         level=log_level_str,
-#         format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
-#         stream=sys.stdout
-#     )
-#     _module_logger.info(f"Running resource_fetcher.py standalone example with log level: {log_level_str}")
 
-#     # Initialize ResourceFetcher - enable Playwright for PDFs
-#     fetcher = ResourceFetcher(use_playwright_for_pdfs=True)
-#     try:
-#         # 1. Fetch arXiv metadata
-#         arxiv_query = "quantum computing" # "Retrieval-Augmented Generation"
-#         _module_logger.info(f"--- Fetching arXiv metadata for query: '{arxiv_query}' ---")
-#         async with aiohttp.ClientSession() as http_session:
-#             arxiv_metadata_list = await fetch_arxiv_papers(
-#                 arxiv_query, 
-#                 max_results=2, 
-#                 verbose=True, 
-#                 aiohttp_session_param=http_session
-#             )
-        
-#         _module_logger.info(f"--- Found {len(arxiv_metadata_list)} arXiv papers. Now fetching PDF content if available ---")
+async def _is_public_url(url: str) -> bool:
+    """True for an http(s) address whose host resolves to public IPs only.
 
-#         # 2. For each paper with a PDF URL, use ResourceFetcher to get its content
-#         for paper_meta in arxiv_metadata_list:
-#             if paper_meta.get('pdf_url'):
-#                 _module_logger.info(f"Fetching PDF for: '{paper_meta['title']}' from {paper_meta['pdf_url']}")
-#                 pdf_document_data = await fetcher.fetch_document(
-#                     paper_meta['pdf_url'], 
-#                     source=CONTENT_TYPE_ARXIV, 
-#                     is_arxiv_pdf_link=True
-#                 )
-#                 if pdf_document_data and pdf_document_data.get("text"):
-#                     paper_meta['text_content'] = pdf_document_data['text'] 
-#                     _module_logger.info(f"  -> PDF content fetched for '{paper_meta['title']}'. Length: {len(pdf_document_data['text'])}")
-#                 else:
-#                     _module_logger.warning(f"  -> Failed to fetch PDF content for '{paper_meta['title']}' from {paper_meta['pdf_url']}")
-#             else:
-#                 _module_logger.warning(f"No PDF URL for paper: '{paper_meta['title']}' (Entry ID: {paper_meta.get('entry_id')})")
-#         _module_logger.info("--- Finished processing arXiv papers ---")
+    The web app is open to anyone, so an address someone types must not reach
+    machines on the server's own network.
+    """
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        return False
+    try:
+        infos = await asyncio.get_running_loop().getaddrinfo(parsed.hostname, None)
+    except OSError:
+        return False
+    return bool(infos) and all(
+        ipaddress.ip_address(info[4][0].split("%")[0]).is_global for info in infos
+    )
 
-#     except Exception as e:
-#         _module_logger.error(f"An error occurred in main_example: {e}", exc_info=True)
-#     finally:
-#         await fetcher.close()
 
-# if __name__ == '__main__':
-#     asyncio.run(main_example())
+async def _fetch_web_article(
+    session: aiohttp.ClientSession, url: str
+) -> Optional[Dict[str, Any]]:
+    """Downloads one web page or PDF and returns its title and main text."""
+    try:
+        current = url
+        for _ in range(MAX_REDIRECTS + 1):
+            if not await _is_public_url(current):
+                _module_logger.warning(f"Skipping an address that isn't public: {current}")
+                return None
+            async with session.get(current, allow_redirects=False) as response:
+                location = response.headers.get("Location")
+                if response.status in (301, 302, 303, 307, 308) and location:
+                    current = urljoin(current, location)
+                    continue
+                response.raise_for_status()
+                body = bytearray()
+                async for part in response.content.iter_chunked(65536):
+                    body.extend(part)
+                    if len(body) > MAX_PAGE_BYTES:
+                        _module_logger.warning(f"Skipping a page over 10 MB: {current}")
+                        return None
+                if "pdf" in response.headers.get("Content-Type", "").lower():
+                    text, title = _parse_pdf_content(bytes(body), current), None
+                else:
+                    html = body.decode(response.charset or "utf-8", errors="replace")
+                    text = trafilatura.extract(html, url=current)
+                    metadata = trafilatura.extract_metadata(html)
+                    title = metadata.title if metadata else None
+                if not text:
+                    _module_logger.warning(f"No readable text at {current}")
+                    return None
+                return {"url": url, "title": title or url, "content": text}
+        _module_logger.warning(f"Too many redirects from {url}")
+    except (aiohttp.ClientError, asyncio.TimeoutError, LookupError, ValueError) as e:
+        _module_logger.error(f"Could not fetch {url}: {e}")
+    return None
+
+
+async def crawl_and_fetch_web_articles(start_urls: List[str]) -> List[Dict[str, Any]]:
+    """Fetches the given pages. It reads only these, and follows no links."""
+    timeout = aiohttp.ClientTimeout(total=45)
+    headers = {"User-Agent": get_user_agent()}
+    async with aiohttp.ClientSession(timeout=timeout, headers=headers) as session:
+        articles = await asyncio.gather(
+            *(_fetch_web_article(session, url) for url in start_urls)
+        )
+    return [article for article in articles if article]

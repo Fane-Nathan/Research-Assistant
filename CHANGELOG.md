@@ -8,6 +8,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Web pages and PDFs are fetched and indexed. The function was an empty stub, so `--web_urls` and the web app's URL box did nothing.
+- Tests that need no API key, and one CI workflow that runs them
+
+### Fixed
+- The reranker scored empty text, because it looked for `text` and chunks keep theirs in `chunk_text`
+- Certificate checks were switched off for arXiv, PDF and NLTK downloads
+- The README described commands, tests and a Python API that don't exist
+
+### Removed
+- DeepSeek as a provider: it was listed but never called
+- A 5 MB Streamlit log and a one-off script for a file that's gone
+
+### Earlier changes
 - Comprehensive production cleanup and repository organization
 - Professional GitHub repository structure with templates
 - CI/CD pipeline with automated testing and deployment
