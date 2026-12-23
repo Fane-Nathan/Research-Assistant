@@ -26,7 +26,7 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="auto",
     menu_items={
-        'Get Help': 'https://github.com/Fane-Nathan/Research-Assistant/tree/alpha-release',
+        'Get Help': 'https://github.com/Fane-Nathan/Research-Assistant#readme',
         'Report a bug': "https://tally.so/r/n0kkp6",
         'About': "# Research Paper Assistant\nThis app uses RAG to explore academic literature."
     }
@@ -74,7 +74,6 @@ st.markdown("""
     .stButton>button { border-radius: 8px; border: 1px solid #38BDF8; background-color: #38BDF8; color: #020617; transition: all 0.2s ease-in-out; font-weight: 600; }
     .stButton>button:hover { background-color: #0F172A; color: #38BDF8; border-color: #38BDF8; }
     .stButton>button:disabled { background-color: #1E293B; color: #475569; border-color: #1E293B; cursor: not-allowed; }
-    .st-emotion-cache-163ttbj { background-color: #FFFFFF; border-right: 1px solid #E0E0E0; }
     [data-testid="stMetric"] { background-color: transparent !important; border: 0px !important; }
     [data-testid="stMetric"] label, [data-testid="stMetric"] div { color: #E2E8F0; }
 </style>
