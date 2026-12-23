@@ -34,7 +34,7 @@ class ReRanker:
         Args:
             query (str): The user query.
             documents (List[Dict[str, Any]]): The list of candidate documents from the initial retrieval stage. 
-                                             Each document is expected to have a 'text' key.
+                                             Each document has its text under 'text' or 'chunk_text'.
 
         Returns:
             List[Tuple[Dict[str, Any], float]]: A sorted list of (document, score) tuples, ranked by the new relevance score.
@@ -46,7 +46,10 @@ class ReRanker:
         if not documents:
             return []
 
-        sentence_pairs = [(query, doc.get('text', '')) for doc in documents]
+        # The knowledge base keeps a chunk's text under 'chunk_text'.
+        sentence_pairs = [
+            (query, doc.get('text') or doc.get('chunk_text', '')) for doc in documents
+        ]
         
         logger.debug(f"Re-ranking {len(documents)} documents for query: '{query[:100]}...'")
         
