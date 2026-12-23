@@ -242,7 +242,7 @@ def render_sidebar():
         st.toggle("Hybrid Mode", value=True, key="rec_hybrid_mode", help="Allows AI to use general knowledge alongside retrieved documents.")
         st.toggle("Concise Prompting", value=True, key="rec_concise_mode", help="Uses a more direct prompt for faster, less conversational answers.")
         st.markdown("---")
-        st.info("This is a project by Nathan Fane. [View on GitHub](https://github.com/Fane-Nathan/Research-Assistant/tree/alpha-release)")
+        st.info("This is a project by Nathan Fane. [View on GitHub](https://github.com/Fane-Nathan/Research-Assistant)")
 
 def main():
     if 'is_initialized' not in st.session_state:
