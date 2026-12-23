@@ -1,2 +1,10 @@
 [server]
 folderWatchBlacklist = ["torch"]
+
+# The styles in app.py are written for a dark page.
+[theme]
+base = "dark"
+primaryColor = "#38BDF8"
+backgroundColor = "#020617"
+secondaryBackgroundColor = "#0F172A"
+textColor = "#E2E8F0"
